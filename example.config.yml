@@ -14,6 +14,7 @@ pihole_enable: true
 pihole_hostname: pihole
 pihole_timezone: America/Chicago
 pihole_password: "change-this-password"
+pihole_upstream_dns: ""  # e.g. '10.0.2.1' or '1.1.1.1;1.0.0.1'; empty uses Pi-hole default
 
 # Internet monitoring configuration.
 monitoring_enable: true
