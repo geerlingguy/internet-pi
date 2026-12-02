@@ -28,6 +28,8 @@
     path: "/etc/resolvconf.conf"
     state: touch
     mode: "744"
+    modification_time: preserve
+    access_time: preserve
 
 # Fallback lets the Pi pull images when Pi-hole is down.
 - name: Update resolveconf for local name server use.
