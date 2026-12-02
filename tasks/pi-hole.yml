@@ -29,9 +29,10 @@
     state: touch
     mode: "744"
 
+# Fallback lets the Pi pull images when Pi-hole is down.
 - name: Update resolveconf for local name server use.
   ansible.builtin.lineinfile:
-    line: "name_servers=127.0.0.1"
+    line: 'name_servers="127.0.0.1 8.8.8.8"'
     dest: "/etc/resolvconf.conf"
     regexp: "^#?name_servers="
   register: resolvconf_file
