@@ -18,6 +18,8 @@ So that's what this is.
 
 ![Pi-hole on the Internet Pi](images/pi-hole.png)
 
+**Tailscale** (optional): Installs [Tailscale](https://tailscale.com/) from its apt repository so you can reach your Pi securely from anywhere on your tailnet. Disabled by default, and only supported on Debian-family systems (including Raspberry Pi OS and Ubuntu).
+
 **IMPORTANT NOTE**: If you use the included Internet monitoring, it will download a decently-large amount of data through your Internet connection on a daily basis. Don't use it, or tune the `internet-monitoring` setup to not run the speedtests as often, if you have a metered connection!
 
 ## Recommended Pi and OS
@@ -31,6 +33,8 @@ Other computers and VMs may run this configuration as well, but it is only regul
 The configuration is tested against Raspberry Pi OS, both 64-bit and 32-bit, and runs great on that or a generic Debian installation.
 
 It should also work with Ubuntu for Pi, or Arch Linux, but has not been tested on other operating systems.
+
+On 32-bit systems, the Internet monitoring setup requires `libseccomp2` 2.4.4 or newer. Use Raspberry Pi OS Bullseye or newer; Debian Buster is end of life and the playbook will stop with an error if it finds an older `libseccomp2`.
 
 ## Setup
 
@@ -83,6 +87,19 @@ prometheus_node_exporter_targets:
   - 'another-server.local:9100'
 ```
 
+### Tailscale
+
+Set `tailscale_enable: true` in your `config.yml`. To log in automatically, generate an [auth key](https://login.tailscale.com/admin/settings/keys) and set it as `tailscale_authkey`. Otherwise, leave it empty and run `sudo tailscale up` on the Pi after the playbook finishes.
+
+```yaml
+tailscale_enable: true
+tailscale_authkey: 'tskey-auth-...'  # optional
+tailscale_ssh: false                 # set true to enable Tailscale SSH
+tailscale_extra_args: ''             # e.g. '--advertise-exit-node'
+```
+
+> Note: `tailscale_authkey` is stored in plain text in `config.yml`. Keep that file out of version control, or encrypt it with `ansible-vault`. The key is only used when the Pi is not already connected to a tailnet.
+
 ## Updating
 
 ### pi-hole
@@ -128,6 +145,16 @@ docker system prune -af
 ```
 
 You can then delete the `internet-monitoring`, `pi-hole`, etc. folders and everything will be gone from your system.
+
+If you enabled Tailscale, remove it too:
+
+```bash
+sudo tailscale down
+sudo apt-get remove -y tailscale
+sudo rm /etc/apt/sources.list.d/tailscale.sources
+```
+
+You can also delete the Pi from your [Tailscale admin console](https://login.tailscale.com/admin/machines).
 
 ## License
 

@@ -1,0 +1,54 @@
+---
+# Debian/Raspberry Pi OS/Ubuntu only, via Tailscale's apt repo.
+- name: Set Tailscale repo distro.
+  ansible.builtin.set_fact:
+    tailscale_distro: >-
+      {{ 'debian' if ansible_facts.distribution in ['Debian', 'Raspbian']
+         else ansible_facts.distribution | lower }}
+
+- name: Add Tailscale apt repository.
+  ansible.builtin.deb822_repository:
+    name: tailscale
+    types: deb
+    uris: "https://pkgs.tailscale.com/stable/{{ tailscale_distro }}"
+    suites: "{{ ansible_facts.distribution_release }}"
+    components: main
+    signed_by: "https://pkgs.tailscale.com/stable/{{ tailscale_distro }}/{{ ansible_facts.distribution_release }}.noarmor.gpg"
+    state: present
+
+- name: Refresh apt cache.
+  ansible.builtin.apt:
+    update_cache: true
+
+- name: Install Tailscale.
+  ansible.builtin.apt:
+    name: tailscale
+    state: present
+
+- name: Ensure tailscaled is enabled and running.
+  ansible.builtin.service:
+    name: tailscaled
+    state: started
+    enabled: true
+
+- name: Check Tailscale login state.
+  ansible.builtin.command: tailscale status --json
+  register: tailscale_status
+  changed_when: false
+  failed_when: false
+
+- name: Bring Tailscale up with auth key.
+  ansible.builtin.command: >-
+    tailscale up --authkey={{ tailscale_authkey }}
+    {{ '--ssh' if tailscale_ssh else '' }}
+    {{ tailscale_extra_args }}
+  no_log: true
+  when:
+    - tailscale_authkey | length > 0
+    - (tailscale_status.stdout | default('{}') | from_json).BackendState | default('') != 'Running'
+  changed_when: true
+
+- name: Remind to authenticate manually.
+  ansible.builtin.debug:
+    msg: "No tailscale_authkey set. Run 'sudo tailscale up' on the Pi to log in."
+  when: tailscale_authkey | length == 0

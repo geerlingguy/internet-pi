@@ -17,6 +17,13 @@
       when:
         - ansible_facts.os_family == "Debian"
 
+    - name: Ensure python3-debian is installed (required by deb822_repository).
+      ansible.builtin.apt:
+        name: python3-debian
+        state: present
+      when:
+        - ansible_facts.os_family == "Debian"
+
     - name: Ensure pacman cache is up to date
       community.general.pacman:
         update_cache: true
@@ -52,6 +59,12 @@
     - name: Set up Pi Hole.
       ansible.builtin.import_tasks: tasks/pi-hole.yml
       when: pihole_enable
+
+    - name: Set up Tailscale.
+      ansible.builtin.import_tasks: tasks/tailscale.yml
+      when:
+        - tailscale_enable
+        - ansible_facts.os_family == "Debian"
 
     - name: Create weekly container update cron job.
       ansible.builtin.cron:
