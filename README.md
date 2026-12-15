@@ -83,6 +83,10 @@ prometheus_node_exporter_targets:
   - 'another-server.local:9100'
 ```
 
+### PoE HAT fan
+
+The official Raspberry Pi PoE and PoE+ HAT fans spin up at around 40°C by default. Set `poe_fan_enable: true` to write [quieter fan thresholds](https://www.jeffgeerling.com/blog/2021/taking-control-pi-poe-hats-overly-aggressive-fan/) to the Pi's boot config (`/boot/firmware/config.txt` on Bookworm, `/boot/config.txt` otherwise). Adjust the four step temperatures (in °C) with `poe_fan_temps`. A reboot is needed for the change to take effect. The playbook does this automatically as its last task when run against a remote Pi, only if the settings changed. When run locally on the Pi (`connection=local`), it won't reboot, so reboot the Pi yourself.
+
 ## Updating
 
 ### pi-hole
