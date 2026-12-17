@@ -30,25 +30,27 @@
       when:
         - ansible_facts.os_family == "Archlinux"
 
-    - name: Ensure yq is installed (Debian).
-      ansible.builtin.apt:
+    - name: Ensure yq is installed (used by update.sh).
+      ansible.builtin.package:
         name: yq
         state: present
-      when:
-        - ansible_facts.os_family == "Debian"
-
-    - name: Ensure yq is installed (Archlinux).
-      community.general.pacman:
-        name: yq
-        state: present
-      when:
-        - ansible_facts.os_family == "Archlinux"
 
   handlers:
     - name: Include handlers.
       ansible.builtin.import_tasks: tasks/handlers.yml
 
   tasks:
+    # Order: hardware -> host networking (Tailscale) -> Docker -> containers.
+    - name: Configure PoE HAT fan.
+      ansible.builtin.import_tasks: tasks/poe-fan.yml
+      when: poe_fan_enable
+
+    - name: Set up Tailscale.
+      ansible.builtin.import_tasks: tasks/tailscale.yml
+      when:
+        - tailscale_enable
+        - ansible_facts.os_family == "Debian"
+
     - name: Setup Docker.
       ansible.builtin.import_tasks: tasks/docker.yml
 
@@ -59,16 +61,6 @@
     - name: Set up Pi Hole.
       ansible.builtin.import_tasks: tasks/pi-hole.yml
       when: pihole_enable
-
-    - name: Set up Tailscale.
-      ansible.builtin.import_tasks: tasks/tailscale.yml
-      when:
-        - tailscale_enable
-        - ansible_facts.os_family == "Debian"
-
-    - name: Configure PoE HAT fan.
-      ansible.builtin.import_tasks: tasks/poe-fan.yml
-      when: poe_fan_enable
 
     - name: Create weekly container update cron job.
       ansible.builtin.cron:
