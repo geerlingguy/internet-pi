@@ -1,0 +1,25 @@
+---
+# Quieter PoE HAT fan, see
+# https://www.jeffgeerling.com/blog/2021/taking-control-pi-poe-hats-overly-aggressive-fan/
+- name: Check for Bookworm-style boot config location.
+  ansible.builtin.stat:
+    path: /boot/firmware/config.txt
+  register: poe_fan_firmware_config
+
+- name: Set PoE HAT fan temperature thresholds.
+  ansible.builtin.lineinfile:
+    path: "{{ '/boot/firmware/config.txt' if poe_fan_firmware_config.stat.exists else '/boot/config.txt' }}"
+    regexp: '^dtparam=poe_fan_temp{{ idx }}='
+    line: "dtparam=poe_fan_temp{{ idx }}={{ item * 1000 }}"
+    insertafter: EOF
+  loop: "{{ poe_fan_temps }}"
+  loop_control:
+    index_var: idx
+  register: poe_fan_config
+
+- name: Remind to reboot.
+  ansible.builtin.debug:
+    msg: "PoE fan settings changed. Reboot the Pi for them to take effect."
+  when:
+    - poe_fan_config.changed
+    - ansible_connection == 'local'

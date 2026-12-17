@@ -53,6 +53,10 @@
       ansible.builtin.import_tasks: tasks/pi-hole.yml
       when: pihole_enable
 
+    - name: Configure PoE HAT fan.
+      ansible.builtin.import_tasks: tasks/poe-fan.yml
+      when: poe_fan_enable
+
     - name: Create weekly container update cron job.
       ansible.builtin.cron:
         name: "Weekly docker compose update"
@@ -60,3 +64,12 @@
         hour: "0"
         weekday: "1"
         job: "{{ config_dir }}/update.sh"
+
+    # Must stay last: rebooting mid-play would interrupt the other tasks.
+    # Skipped for local connections, as the play would reboot itself and be lost.
+    - name: Reboot to apply PoE fan settings.
+      ansible.builtin.reboot:
+      when:
+        - poe_fan_enable
+        - poe_fan_config.changed | default(false)
+        - ansible_connection != 'local'
