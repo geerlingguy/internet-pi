@@ -25,6 +25,12 @@ monitoring_ping_hosts:  # [URL];[HUMAN_READABLE_NAME]
   - https://github.com/;github.com
   - https://www.apple.com/;apple.com
 
+# Tailscale configuration (Debian/Raspberry Pi OS only).
+tailscale_enable: false
+tailscale_authkey: ''  # Optional auth key; leave empty to run 'sudo tailscale up' manually.
+tailscale_ssh: false
+tailscale_extra_args: ''  # e.g. '--advertise-exit-node'
+
 # Raspberry Pi PoE HAT fan configuration (requires a reboot to apply).
 poe_fan_enable: false
 poe_fan_temps:  # Temperatures in °C at which the fan steps up (temp0 to temp3).
