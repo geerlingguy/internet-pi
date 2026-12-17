@@ -1,29 +1,55 @@
 ---
-- name: Check if Docker is already present.
-  ansible.builtin.command: which docker
-  failed_when: false
-  changed_when: false
-  check_mode: false
-  register: docker_command_result
+# Debian-family: Docker's signed apt repo (64-bit only; no armhf support).
+- name: Install Docker from the official apt repo (Debian).
+  when: ansible_facts.os_family == "Debian"
+  block:
+    - name: Set Docker repo distro.
+      ansible.builtin.set_fact:
+        docker_distro: >-
+          {{ 'debian' if ansible_facts.distribution in ['Debian', 'Raspbian']
+             else ansible_facts.distribution | lower }}
 
-- name: Download Docker install convenience script.
-  ansible.builtin.get_url:
-    url: https://get.docker.com/
-    dest: /tmp/get-docker.sh
-    mode: 0775
-  when: docker_command_result.rc == 1
+    - name: Add Docker apt repository.
+      ansible.builtin.deb822_repository:
+        name: docker
+        types: deb
+        uris: "https://download.docker.com/linux/{{ docker_distro }}"
+        suites: "{{ ansible_facts.distribution_release }}"
+        components: stable
+        architectures: "{{ 'arm64' if ansible_facts.architecture == 'aarch64' else omit }}"
+        signed_by: "https://download.docker.com/linux/{{ docker_distro }}/gpg"
+        state: present
 
-- name: Run Docker install convenience script.
-  ansible.builtin.command: /tmp/get-docker.sh
-  environment:
-    CHANNEL: stable
-  when: docker_command_result.rc == 1
+    - name: Install Docker packages.
+      ansible.builtin.apt:
+        name:
+          - docker-ce
+          - docker-ce-cli
+          - containerd.io
+          - docker-compose-plugin
+        state: present
+        update_cache: true
+
+- name: Install Docker (Archlinux).
+  community.general.pacman:
+    name:
+      - docker
+      - docker-compose
+    state: present
+  when: ansible_facts.os_family == "Archlinux"
 
 - name: Ensure Docker is started.
   ansible.builtin.service:
     name: docker
     state: started
     enabled: true
+
+- name: Ensure common dependencies are installed.
+  ansible.builtin.package:
+    name:
+      - git
+      - rsync
+    state: present
 
 - name: Ensure dependencies are installed (Debian).
   ansible.builtin.apt:
@@ -32,9 +58,6 @@
       - libssl-dev
       - python3-dev
       - python3-pip
-      - git
-      - rsync
-      - docker-compose-plugin
       - resolvconf
     state: present
   when: ansible_facts.os_family == "Debian"
@@ -46,9 +69,6 @@
       - openssl
       - base-devel
       - python-pip
-      - git
-      - rsync
-      - docker-compose-plugin
     state: present
   when: ansible_facts.os_family == "Archlinux"
 

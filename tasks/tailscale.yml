@@ -13,9 +13,10 @@
     uris: "https://pkgs.tailscale.com/stable/{{ tailscale_distro }}"
     suites: "{{ ansible_facts.distribution_release }}"
     components: main
-    signed_by: >-
-      "https://pkgs.tailscale.com/stable/{{ tailscale_distro }}/{{ ansible_facts.distribution_release }}.noarmor.gpg"
+    signed_by: "{{ _uri }}/{{ ansible_facts.distribution_release }}.noarmor.gpg"
     state: present
+  vars:
+    _uri: "https://pkgs.tailscale.com/stable/{{ tailscale_distro }}"
 
 - name: Refresh apt cache.
   ansible.builtin.apt:
