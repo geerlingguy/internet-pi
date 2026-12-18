@@ -30,6 +30,11 @@ tailscale_enable: false
 tailscale_authkey: ''  # Optional auth key; leave empty to run 'sudo tailscale up' manually.
 tailscale_ssh: false
 tailscale_extra_args: ''  # e.g. '--advertise-exit-node'
+# Publish Grafana as https://<name>.<tailnet>.ts.net via Tailscale Services (needs monitoring_enable).
+tailscale_grafana_service: false
+tailscale_grafana_service_name: grafana
+tailscale_api_key: ''  # API access token; needed to define/approve the Service.
+tailscale_service_tags: ['tag:internet-pi']  # Must exist in your policy's tagOwners.
 
 # Raspberry Pi PoE HAT fan configuration (requires a reboot to apply).
 poe_fan_enable: false

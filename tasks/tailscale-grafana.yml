@@ -1,0 +1,77 @@
+---
+# Publish Grafana as a Tailscale Service: https://grafana.<tailnet>.ts.net
+# Requires: tailscale up + a tag-based node identity (e.g. a tagged auth key).
+# ponytail: uses a personal API token (max 90 day expiry); switch to an OAuth client if that gets annoying.
+- name: Assert a Tailscale API token is set.
+  ansible.builtin.assert:
+    that: tailscale_api_key | length > 0
+    fail_msg: "tailscale_grafana_service needs tailscale_api_key (admin console > Settings > Keys)."
+
+- name: Look up the Grafana Tailscale Service.
+  ansible.builtin.uri:
+    url: "{{ _api }}/vip-services/svc:{{ tailscale_grafana_service_name }}"
+    headers:
+      Authorization: "Bearer {{ tailscale_api_key }}"
+    status_code: [200, 404]
+  register: ts_service
+  no_log: true
+  changed_when: false
+
+# Create only: the API rejects updates that omit the auto-allocated addrs.
+- name: Define the Grafana Tailscale Service.
+  ansible.builtin.uri:
+    url: "{{ _api }}/vip-services/svc:{{ tailscale_grafana_service_name }}"
+    method: PUT
+    headers:
+      Authorization: "Bearer {{ tailscale_api_key }}"
+    body_format: json
+    body:
+      name: "svc:{{ tailscale_grafana_service_name }}"
+      comment: Grafana (managed by internet-pi)
+      ports: ["tcp:443"]
+      tags: "{{ tailscale_service_tags }}"
+  no_log: true
+  when: ts_service.status == 404
+
+- name: Check current serve config.
+  ansible.builtin.command: tailscale serve status --json
+  register: ts_serve
+  changed_when: false
+
+- name: Serve Grafana on the Tailscale Service.
+  ansible.builtin.command: >-
+    tailscale serve --service=svc:{{ tailscale_grafana_service_name }}
+    --https=443 http://127.0.0.1:3030
+  when: "'svc:' ~ tailscale_grafana_service_name not in ts_serve.stdout"
+  changed_when: true
+
+- name: Get this node's ID.
+  ansible.builtin.command: tailscale status --json
+  register: ts_self
+  changed_when: false
+
+- name: Check host approval.
+  ansible.builtin.uri:
+    url: "{{ _api }}/services/svc:{{ tailscale_grafana_service_name }}/device/{{ _node_id }}/approved"
+    headers:
+      Authorization: "Bearer {{ tailscale_api_key }}"
+    status_code: [200, 404]
+  register: ts_approval
+  no_log: true
+  changed_when: false
+  vars:
+    _node_id: "{{ (ts_self.stdout | from_json).Self.ID }}"
+
+# Unnecessary when an autoApprovers policy already covers the service + tag.
+- name: Approve this node as a host.
+  ansible.builtin.uri:
+    url: "{{ _api }}/services/svc:{{ tailscale_grafana_service_name }}/device/{{ _node_id }}/approved"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ tailscale_api_key }}"
+    body_format: json
+    body: {approved: true}
+  no_log: true
+  when: not (ts_approval.json.approved | default(false))
+  vars:
+    _node_id: "{{ (ts_self.stdout | from_json).Self.ID }}"

@@ -98,7 +98,37 @@ tailscale_ssh: false                 # set true to enable Tailscale SSH
 tailscale_extra_args: ''             # e.g. '--advertise-exit-node'
 ```
 
-> Note: `tailscale_authkey` is stored in plain text in `config.yml`. Keep that file out of version control, or encrypt it with `ansible-vault`. The key is only used when the Pi is not already connected to a tailnet.
+> Note: `tailscale_authkey` is stored in plain text in `config.yml`. Keep that file out of version control, or encrypt it with `ansible-vault`. The key is only used when the Pi is not already connected to a tailnet, so changing `tailscale_authkey`, `tailscale_ssh` or `tailscale_extra_args` later does not re-run `tailscale up`. Apply changes on the Pi with `sudo tailscale up` or `sudo tailscale set`.
+
+#### Grafana as a Tailscale Service (optional)
+
+Set `tailscale_grafana_service: true` (requires `monitoring_enable` and `tailscale_enable`) to publish Grafana at `https://<name>.<tailnet>.ts.net` using [Tailscale Services](https://tailscale.com/kb/1552/tailscale-services). The playbook defines the Service, runs `tailscale serve` to proxy it to Grafana on `127.0.0.1:3030`, and approves the Pi as a host.
+
+```yaml
+tailscale_grafana_service: true
+tailscale_grafana_service_name: grafana          # becomes https://grafana.<tailnet>.ts.net
+tailscale_api_key: 'tskey-api-...'               # API access token
+tailscale_service_tags: ['tag:internet-pi']
+```
+
+Do these once in the [Tailscale admin console](https://login.tailscale.com/admin) first:
+
+1. Declare the tag under `tagOwners` in the [access controls](https://login.tailscale.com/admin/acls/file), e.g. `"tag:internet-pi": ["autogroup:admin"]`.
+2. Generate a reusable [auth key](https://login.tailscale.com/admin/settings/keys) with that tag and use it as `tailscale_authkey`. Services are hosted by tagged devices. If the Pi is already logged in, run `sudo tailscale up --advertise-tags=tag:internet-pi` on it instead.
+3. Generate an API access token on the same page and use it as `tailscale_api_key`. This is a different credential from the auth key and cannot be tagged. Tokens expire after at most 90 days.
+4. Add a grant to the `grants` section of your policy so your devices can reach the Service. Tailscale denies traffic by default, so without this the Service exists but nobody can connect. `dst` must match `tailscale_grafana_service_name`:
+
+   ```json
+   {
+     "src": ["autogroup:member"],
+     "dst": ["svc:grafana"],
+     "ip":  ["443"]
+   }
+   ```
+5. Enable MagicDNS and HTTPS certificates on the DNS page.
+
+Tailscale Services is a newer Tailscale feature, so check that it is available for your tailnet and client version.
+
 ### PoE HAT fan
 
 The official Raspberry Pi PoE and PoE+ HAT fans spin up at around 40°C by default. Set `poe_fan_enable: true` to write [quieter fan thresholds](https://www.jeffgeerling.com/blog/2021/taking-control-pi-poe-hats-overly-aggressive-fan/) to the Pi's boot config (`/boot/firmware/config.txt` on Bookworm, `/boot/config.txt` otherwise). Adjust the four step temperatures (in °C) with `poe_fan_temps`. A reboot is needed for the change to take effect. The playbook does this automatically as its last task when run against a remote Pi, only if the settings changed. When run locally on the Pi (`connection=local`), it won't reboot, so reboot the Pi yourself.

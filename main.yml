@@ -58,6 +58,16 @@
       ansible.builtin.import_tasks: tasks/internet-monitoring.yml
       when: monitoring_enable
 
+    - name: Publish Grafana as a Tailscale Service.
+      ansible.builtin.import_tasks: tasks/tailscale-grafana.yml
+      vars:
+        _api: https://api.tailscale.com/api/v2/tailnet/-
+      when:
+        - monitoring_enable
+        - tailscale_enable
+        - tailscale_grafana_service
+        - ansible_facts.os_family == "Debian"
+
     - name: Set up Pi Hole.
       ansible.builtin.import_tasks: tasks/pi-hole.yml
       when: pihole_enable
